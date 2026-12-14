@@ -10,6 +10,7 @@
     The build runs on the lowest installed JDK that satisfies the Java version declared in the
     repository's root pom.xml. Installed JDKs are discovered by maven-toolchains-plugin 3.2.0
     plus ~\.m2\toolchains.xml; -JavaHome overrides the choice.
+    -RunTests runs "mvn test" on the copied test classes (not the proxies) instead of test-compile.
 
 .EXAMPLE
     .\scripts\check-gen.ps1 -Repo C:\repos\shenyu
@@ -27,6 +28,7 @@ param(
     [string]$GenDir,
     [string]$Module,
     [string]$JavaHome,
+    [switch]$RunTests,
     [switch]$DryRun,
     [switch]$Clean
 )
@@ -175,7 +177,12 @@ if ($JavaHome) {
 }
 
 # --- 6. Build ------------------------------------------------------------------------------
-$mvnArgs = @('-B', 'clean', 'test-compile')
+$mvnArgs = @('-B', 'clean', 'test-compile', '-DskipTests')
+if ($RunTests) {
+    # Only the test classes, not the proxies. failIfNoSpecifiedTests: the -am modules match none
+    $tests = @($sources | ForEach-Object { $_.BaseName } | Where-Object { $_ -notmatch '_(Empty)?Proxy$' }) -join ','
+    $mvnArgs = @('-B', 'clean', 'test', "-Dtest=$tests", '-Dsurefire.failIfNoSpecifiedTests=false', '-DfailIfNoTests=false')
+}
 if ($moduleRel) {
     # Modules that compile C/C++ (org.codehaus.mojo:native-maven-plugin, e.g. arthas-vmtool) need g++;
     # take their released jar from the Maven repository instead of building them. Not GraalVM's
@@ -187,7 +194,7 @@ if ($moduleRel) {
     $mvnArgs += @('-pl', ((@($moduleRel) + $native) -join ','), '-am')
 }
 $mvnArgs += @(
-    '-DskipTests', '-Dcheckstyle.skip=true', '-Drat.skip=true',
+    '-Dcheckstyle.skip=true', '-Drat.skip=true',
     '-Dspotless.check.skip=true', '-Dspotless.apply.skip=true',
     '-Dmaven.javadoc.skip=true', '-Djacoco.skip=true',
     # Poms with an old ${lombok.version} (dolphinscheduler: 1.18.20) crash on JDK 17+ javac
@@ -223,6 +230,6 @@ if ($errors.Count -gt 0) {
     Write-Host "Compile errors in generated files:"
     $errors | ForEach-Object { Write-Host "  $_" }
 } elseif ($exitCode -eq 0) {
-    Write-Host "Generated files compile."
+    Write-Host $(if ($RunTests) { "Generated files compile and tests pass." } else { "Generated files compile." })
 }
 exit $exitCode

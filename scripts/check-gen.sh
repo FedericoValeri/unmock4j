@@ -18,7 +18,10 @@ set -eo pipefail
 usage() {
     cat <<'EOF'
 Usage: check-gen.sh --repo <dir> [--unit-test <UNIT.txt>] [--gen-dir <dir>]
-                    [--module <relative path>] [--java-home <dir>] [--dry-run] [--clean]
+                    [--module <relative path>] [--java-home <dir>] [--run-tests]
+                    [--dry-run] [--clean]
+
+--run-tests runs "mvn test" on the copied test classes (not the proxies) instead of test-compile.
 
 Examples:
   ./scripts/check-gen.sh --repo ~/repos/shenyu
@@ -31,7 +34,7 @@ EOF
 
 die() { echo "error: $*" >&2; exit 1; }
 
-REPO=""; UNIT_TEST=""; GEN_DIR=""; MODULE=""; JAVA_HOME_ARG=""; DRY_RUN=0; CLEAN=0
+REPO=""; UNIT_TEST=""; GEN_DIR=""; MODULE=""; JAVA_HOME_ARG=""; DRY_RUN=0; CLEAN=0; RUN_TESTS=0
 while [ $# -gt 0 ]; do
     case "$1" in
         --repo)      REPO="${2:?--repo needs a value}"; shift 2 ;;
@@ -39,6 +42,7 @@ while [ $# -gt 0 ]; do
         --gen-dir)   GEN_DIR="${2:?--gen-dir needs a value}"; shift 2 ;;
         --module)    MODULE="${2:?--module needs a value}"; shift 2 ;;
         --java-home) JAVA_HOME_ARG="${2:?--java-home needs a value}"; shift 2 ;;
+        --run-tests) RUN_TESTS=1; shift ;;
         --dry-run)   DRY_RUN=1; shift ;;
         --clean)     CLEAN=1; shift ;;
         -h|--help)   usage 0 ;;
@@ -201,7 +205,16 @@ else
 fi
 
 # --- 6. Build ------------------------------------------------------------------------------
-mvn_args=(-B clean test-compile)
+mvn_args=(-B clean test-compile -DskipTests)
+if [ "$RUN_TESTS" -eq 1 ]; then
+    # Only the test classes, not the proxies. failIfNoSpecifiedTests: the -am modules match none
+    tests=""
+    for s in "${sources[@]}"; do
+        n="$(basename "$s" .java)"
+        case "$n" in *_Proxy|*_EmptyProxy) ;; *) tests="${tests:+$tests,}$n" ;; esac
+    done
+    mvn_args=(-B clean test "-Dtest=$tests" -Dsurefire.failIfNoSpecifiedTests=false -DfailIfNoTests=false)
+fi
 if [ -n "$MODULE_REL" ]; then
     # Modules that compile C/C++ (org.codehaus.mojo:native-maven-plugin, e.g. arthas-vmtool) need g++;
     # take their released jar from the Maven repository instead of building them. Not GraalVM's
@@ -214,7 +227,7 @@ if [ -n "$MODULE_REL" ]; then
     mvn_args+=(-pl "$pl" -am)
 fi
 mvn_args+=(
-    -DskipTests -Dcheckstyle.skip=true -Drat.skip=true
+    -Dcheckstyle.skip=true -Drat.skip=true
     -Dspotless.check.skip=true -Dspotless.apply.skip=true
     -Dmaven.javadoc.skip=true -Djacoco.skip=true
     # Poms with an old ${lombok.version} (dolphinscheduler: 1.18.20) crash on JDK 17+ javac
@@ -247,6 +260,6 @@ if [ -n "$errors" ]; then
     echo "Compile errors in generated files:"
     printf '%s\n' "$errors" | sed 's/^/  /'
 elif [ "$exit_code" -eq 0 ]; then
-    echo "Generated files compile."
+    if [ "$RUN_TESTS" -eq 1 ]; then echo "Generated files compile and tests pass."; else echo "Generated files compile."; fi
 fi
 exit "$exit_code"

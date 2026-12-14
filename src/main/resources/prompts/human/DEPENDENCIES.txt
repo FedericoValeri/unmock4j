@@ -1,97 +1,18 @@
-package org.apache.shenyu.admin.config.properties;
+package org.apache.dolphinscheduler.dao.mapper;
 
-import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.apache.dolphinscheduler.dao.entity.EnvironmentWorkerGroupRelation;
 
-@ConfigurationProperties(prefix = "shenyu.ldap")
-public class LdapProperties {
+import org.apache.ibatis.annotations.Param;
 
-    private boolean enabled = true;
+import java.util.List;
 
-    private String url;
+import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 
-    private String bindDn;
+public interface EnvironmentWorkerGroupRelationMapper extends BaseMapper<EnvironmentWorkerGroupRelation> {
 
-    private String password;
+    List<EnvironmentWorkerGroupRelation> queryByEnvironmentCode(@Param("environmentCode") Long environmentCode);
 
-    private String baseDn;
+    List<EnvironmentWorkerGroupRelation> queryByWorkerGroupName(@Param("workerGroupName") String workerGroupName);
 
-    private String objectClass = "person";
-
-    private String loginField = "cn";
-
-    private Integer connectTimeout = 3000;
-
-    private Integer readTimeout = 3000;
-
-    public boolean isEnabled() {
-        return enabled;
-    }
-
-    public void setEnabled(final boolean enabled) {
-        this.enabled = enabled;
-    }
-
-    public String getUrl() {
-        return url;
-    }
-
-    public void setUrl(final String url) {
-        this.url = url;
-    }
-
-    public String getBindDn() {
-        return bindDn;
-    }
-
-    public void setBindDn(final String bindDn) {
-        this.bindDn = bindDn;
-    }
-
-    public String getPassword() {
-        return password;
-    }
-
-    public void setPassword(final String password) {
-        this.password = password;
-    }
-
-    public String getBaseDn() {
-        return baseDn;
-    }
-
-    public void setBaseDn(final String baseDn) {
-        this.baseDn = baseDn;
-    }
-
-    public String getObjectClass() {
-        return objectClass;
-    }
-
-    public void setObjectClass(final String objectClass) {
-        this.objectClass = objectClass;
-    }
-
-    public String getLoginField() {
-        return loginField;
-    }
-
-    public void setLoginField(final String loginField) {
-        this.loginField = loginField;
-    }
-
-    public Integer getConnectTimeout() {
-        return connectTimeout;
-    }
-
-    public void setConnectTimeout(final Integer connectTimeout) {
-        this.connectTimeout = connectTimeout;
-    }
-
-    public Integer getReadTimeout() {
-        return readTimeout;
-    }
-
-    public void setReadTimeout(final Integer readTimeout) {
-        this.readTimeout = readTimeout;
-    }
+    int deleteByCode(@Param("environmentCode") Long environmentCode, @Param("workerGroupName") String workerGroupName);
 }
