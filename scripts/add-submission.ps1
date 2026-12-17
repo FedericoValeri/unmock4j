@@ -6,7 +6,7 @@
     Called by check-participant.ps1 and check-participant.sh. -Row is a UTF-8 file with one
     tab-separated line: Participant, Project, Unit test, Zip, Module, Test classes, Compiles,
     Runs, Passes, First error, Runnable copy, Passes after fixes, Categories, Notes.
-    "# modifications" (column N) is a formula and is not written.
+    "Categories needed" (column M) and "# modifications" (column N) are formulas and are not written.
 #>
 param(
     [Parameter(Mandatory = $true)][string]$Xlsx,
@@ -15,7 +15,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $values = (Get-Content -Raw -Encoding UTF8 $Row).TrimEnd("`r", "`n") -split "`t"
-$columns = @(1..13) + 15   # A..M, then O (Notes)
+$columns = @(1..12) + 0 + 15   # A..L, 0 = skip Categories (M is a formula), then O (Notes)
 
 $xl = New-Object -ComObject Excel.Application
 $xl.Visible = $false; $xl.DisplayAlerts = $false
@@ -26,7 +26,7 @@ try {
     $r = 2
     while ($ws.Cells.Item($r, 2).Value2 -or $ws.Cells.Item($r, 3).Value2) { $r++ }   # first row without project and unit test
     for ($i = 0; $i -lt $columns.Count -and $i -lt $values.Count; $i++) {
-        if ($values[$i]) { $ws.Cells.Item($r, $columns[$i]).Value2 = $values[$i] }
+        if ($values[$i] -and $columns[$i]) { $ws.Cells.Item($r, $columns[$i]).Value2 = $values[$i] }
     }
     $wb.Save()
     $wb.Close($false)
