@@ -50,3 +50,6 @@ r2/
 r3/
 r4/
 unmock-*.zip
+
+# participant name -> ID mapping (personal data)
+participants.local.csv
